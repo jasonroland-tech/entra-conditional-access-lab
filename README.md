@@ -39,6 +39,26 @@ Naming standard: `CA<number>-<who>-<what>`, so a long policy list stays readable
 
 ---
 
+## Prerequisites
+
+| Need | Details |
+| --- | --- |
+| License | Microsoft Entra ID P1 or P2 (a trial works) |
+| Role | Conditional Access Administrator or Global Administrator |
+| Test user | A normal user with an authenticator app, to prove MFA with a real sign in |
+| Break glass | Two cloud only accounts with long passwords stored offline, created **before** any policy |
+| Security defaults | Turned off, since Conditional Access replaces them |
+
+## Naming conventions
+
+| Item | Pattern | Example |
+| --- | --- | --- |
+| Policies | `CA<number>-<who>-<what>` | `CA001-AllUsers-RequireMFA` |
+| Break glass accounts | `bg-admin<number>` | `bg-admin01` |
+| Exclusion group | `CA-Exclude-<reason>` | `CA-Exclude-BreakGlass` |
+
+---
+
 ## How it works
 
 ### 1. Create the break glass accounts first
@@ -50,6 +70,23 @@ Naming standard: `CA<number>-<who>-<what>`, so a long policy list stays readable
 
 ### 2. Build the policies in report only mode
 CA001 requires MFA for all users on all resources. CA002 blocks Exchange ActiveSync and other legacy clients. Both started in **report only**, logging what they would do without enforcing anything.
+
+The exported policy ([`policies/CA001-AllUsers-RequireMFA.json`](policies/CA001-AllUsers-RequireMFA.json)), trimmed to the parts that matter:
+
+```json
+{
+  "displayName": "CA001-AllUsers-RequireMFA",
+  "conditions": {
+    "users": {
+      "includeUsers": ["All"],
+      "excludeGroups": ["<CA-Exclude-BreakGlass group id>"]
+    },
+    "applications": { "includeApplications": ["All"] },
+    "clientAppTypes": ["all"]
+  },
+  "grantControls": { "operator": "OR", "builtInControls": ["mfa"] }
+}
+```
 
 <img src="screenshots/03-ca001-require-mfa.png" width="850" alt="CA001 grant control: require multifactor authentication">
 
@@ -102,6 +139,17 @@ Assigned Chris Green the **Application Administrator** role, confirmed he could 
 
 ---
 
+## Verification checklist
+
+- [x] Two break glass accounts exist and are in `CA-Exclude-BreakGlass`
+- [x] Both policies exclude the break glass group
+- [x] Policies ran in report only mode first
+- [x] What If showed MFA for a normal user and no policy for break glass
+- [x] Real sign in prompted for MFA
+- [x] Legacy authentication blocked
+
+---
+
 ## Troubleshooting and lessons learned
 
 - **Security defaults and Conditional Access are either/or.** Defaults must be off before you can build policies.
@@ -109,6 +157,13 @@ Assigned Chris Green the **Application Administrator** role, confirmed he could 
 - **Sign in logs lag.** An interrupted MFA registration can take several minutes to appear. The What If tool and the policy's own state are faster proof.
 
 ---
+
+## Cleanup
+
+Keep the policies on as long as the tenant is in use. Before deleting the tenant or ending the trial:
+
+1. Set each policy to **Off** (or delete it), so nobody is locked out when the license ends.
+2. Keep the break glass accounts until the very end; they're your way back in.
 
 ## What I'd do in production
 
